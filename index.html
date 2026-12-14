@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Flip Runner</title>
+<meta name="claude:search" content="A one-tap browser runner game where tapping flips gravity so a small orange cube runs on the floor or the ceiling to dodge spikes. Distance is the score, with looping background music, sound effects, a mute button and ad break timing for the Poki web game portal. Endless runner in a deep green night corridor, also called Sakasama Run.">
+<script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js" onerror="window.__noPoki=1"></script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b2422;touch-action:none;overscroll-behavior:none}
+body{font:600 16px/1.3 ui-rounded,"Hiragino Maru Gothic ProN","Arial Rounded MT Bold",system-ui,sans-serif;color:#f2e3c6;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+.hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:14px;right:14px;display:flex;align-items:center;gap:12px;font-weight:800;font-size:clamp(16px,3.2vmin,26px);pointer-events:none}
+.hud span:first-child{flex:1}
+#mute{pointer-events:auto;width:44px;height:44px;border-radius:50%;border:0;background:rgba(242,227,198,.15);color:#f2e3c6;font-size:20px;cursor:pointer;display:grid;place-content:center}
+.ov{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:clamp(8px,2vmin,16px);background:rgba(11,36,34,.74);padding:20px}
+.ov[hidden],#ad[hidden],#cont[hidden]{display:none}
+.ov h1{margin:0;font-size:clamp(30px,8vmin,64px);line-height:1.05;font-weight:800}
+.ov p{margin:0;font-size:clamp(15px,3vmin,22px);opacity:.9;max-width:28em}
+button.b{font:inherit;font-weight:800;font-size:clamp(17px,3.4vmin,24px);min-height:52px;padding:0 32px;border:0;border-radius:999px;background:#ff5a3c;color:#10302e;cursor:pointer}
+button.b.alt{background:#f2e3c6}
+button:focus-visible{outline:3px solid #f2e3c6;outline-offset:3px}
+#ad{position:fixed;inset:0;display:grid;place-content:center;background:#000;color:#fff;font-size:22px;text-align:center;gap:8px}
+#ad small{font-size:14px;opacity:.7}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="hud"><span id="sc">0 m</span><span id="bs"></span><button id="mute" type="button" aria-label="Sound">♪</button></div>
+<div class="ov" id="ov">
+<h1 id="ttl">Flip Runner</h1>
+<p id="msg"></p>
+<button class="b" id="go" type="button"></button>
+<button class="b alt" id="cont" type="button" hidden></button>
+</div>
+<div id="ad" hidden><b>AD</b><small>Preview only. Poki shows a real ad here.</small></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const L={
+en:{title:'Flip Runner',tap:'Tap or press Space to flip gravity. Dodge the spikes!',play:'Play',again:'Play again',best:'Best',nb:'New best!',bestIs:'Best: ',cont:'▶ Watch ad to continue'},
+ja:{title:'さかさまラン',tap:'タップかスペースで重力が反転。トゲをよけよう!',play:'スタート',again:'もう一回',best:'ベスト',nb:'ベスト更新!',bestIs:'ベスト ',cont:'▶ 広告を見てつづける'},
+es:{title:'Flip Runner',tap:'Toca o pulsa Espacio para invertir la gravedad. ¡Esquiva los pinchos!',play:'Jugar',again:'Otra vez',best:'Récord',nb:'¡Nuevo récord!',bestIs:'Récord: ',cont:'▶ Ver anuncio y continuar'},
+pt:{title:'Flip Runner',tap:'Toque ou aperte Espaço para inverter a gravidade. Desvie dos espinhos!',play:'Jogar',again:'Jogar de novo',best:'Recorde',nb:'Novo recorde!',bestIs:'Recorde: ',cont:'▶ Ver anúncio e continuar'},
+fr:{title:'Flip Runner',tap:'Touchez ou appuyez sur Espace pour inverser la gravité. Évitez les pics !',play:'Jouer',again:'Rejouer',best:'Record',nb:'Nouveau record !',bestIs:'Record : ',cont:'▶ Voir une pub pour continuer'},
+de:{title:'Flip Runner',tap:'Tippe oder drücke Leertaste, um die Schwerkraft umzudrehen. Weiche den Stacheln aus!',play:'Spielen',again:'Nochmal',best:'Rekord',nb:'Neuer Rekord!',bestIs:'Rekord: ',cont:'▶ Werbung ansehen und weiter'}
+};
+const lang=(new URLSearchParams(location.search).get('lang')||navigator.language||'en').slice(0,2).toLowerCase();
+const S=L[lang]||L.en;document.documentElement.lang=L[lang]?lang:'en';
+document.title=S.title;
+
+/* Poki SDK, or a stand-in when it can't load (local test / preview) */
+const fake=()=>new Promise(r=>{$('ad').hidden=false;setTimeout(()=>{$('ad').hidden=true;r(true)},1200)});
+const SDK=(!window.__noPoki&&window.PokiSDK)?window.PokiSDK:{init:()=>Promise.resolve(),gameLoadingFinished(){},gameplayStart(){},gameplayStop(){},
+ commercialBreak(cb){cb&&cb();return fake()},rewardedBreak(o){const cb=typeof o==='function'?o:o&&o.onStart;cb&&cb();return fake()}};
+let playing=false; // tracks gameplayStart/Stop so they never fire twice in a row
+const gStart=()=>{if(!playing){playing=true;SDK.gameplayStart()}};
+const gStop=()=>{if(playing){playing=false;SDK.gameplayStop()}};
+
+/* sound */
+let ac=null,muted=false;try{muted=localStorage.getItem('flip-muted')==='1'}catch(e){}
+let adMute=false;
+const getAC=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended'&&!adMute&&!document.hidden)ac.resume().catch(()=>{})}catch(e){}return ac};
+const sfx=(f1,f2,dur,type='square',vol=.12)=>{
+ if(muted||adMute)return;try{
+ getAC();
+ const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;
+ o.type=type;o.frequency.setValueAtTime(f1,n);o.frequency.exponentialRampToValueAtTime(f2,n+dur);
+ g.gain.setValueAtTime(vol,n);g.gain.exponentialRampToValueAtTime(.001,n+dur);
+ o.connect(g).connect(ac.destination);o.start(n);o.stop(n+dur)}catch(e){}};
+const sFlip=()=>sfx(420,760,.09,'square',.08);
+const sTick=()=>{sfx(880,880,.08,'triangle',.1);setTimeout(()=>sfx(1320,1320,.12,'triangle',.1),80)};
+const sDie=()=>{sfx(300,60,.45,'sawtooth',.14)};
+const sGo=()=>{sfx(520,520,.07,'square',.08);setTimeout(()=>sfx(780,780,.1,'square',.08),70)};
+/* background music: a looping 4-chord tune made in code (no audio files) */
+let bgmOn=false,bgmT=0,bgmStep=0,bgmTimer=null,bgmGain=null,noiseBuf=null;
+const CH=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],SP=60/140/4,mf=n=>440*2**((n-69)/12);
+function tone(t,f,dur,type,vol){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(bgmGain);o.start(t);o.stop(t+dur+.02)}
+function kick(t){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(40,t+.12);g.gain.setValueAtTime(.45,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(g).connect(bgmGain);o.start(t);o.stop(t+.17)}
+function hat(t){const b=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();b.buffer=noiseBuf;f.type='highpass';f.frequency.value=7000;g.gain.setValueAtTime(.1,t);g.gain.exponentialRampToValueAtTime(.001,t+.04);b.connect(f).connect(g).connect(bgmGain);b.start(t);b.stop(t+.05)}
+function bgmTick(){
+ if(!ac||!bgmOn)return;if(bgmT<ac.currentTime)bgmT=ac.currentTime+.02;
+ while(bgmT<ac.currentTime+.15){
+  const s=bgmStep%128,c=CH[s>>5],i=s%16,t=bgmT;
+  if(i%4===0)kick(t);if(i%4===2)hat(t);
+  if(i%2===0)tone(t,mf(c[0]-24+(i%4===2?12:0)),SP*1.8,'triangle',.22);
+  tone(t,mf(c[[0,1,2,1][i%4]]+12+(i%8===6&&s%32>=16?12:0)),SP*.9,'square',.035);
+  bgmT+=SP;bgmStep++}
+}
+function bgmStart(fromTop){
+ if(muted||bgmOn)return;const a=getAC();if(!a)return;
+ if(!noiseBuf){noiseBuf=a.createBuffer(1,a.sampleRate*.05,a.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ if(!bgmGain){bgmGain=a.createGain();bgmGain.connect(a.destination)}
+ const n=a.currentTime;bgmGain.gain.cancelScheduledValues(n);bgmGain.gain.setValueAtTime(.5,n);
+ if(fromTop)bgmStep=0;bgmOn=true;bgmT=n+.05;bgmTimer=setInterval(bgmTick,25);bgmTick();
+}
+function bgmStop(fade){
+ if(!bgmOn)return;bgmOn=false;clearInterval(bgmTimer);
+ const n=ac.currentTime;bgmGain.gain.cancelScheduledValues(n);bgmGain.gain.setValueAtTime(bgmGain.gain.value,n);bgmGain.gain.linearRampToValueAtTime(0,n+(fade?.6:.05));
+}
+const setMute=()=>{$('mute').textContent=muted?'✕':'♪';$('mute').setAttribute('aria-pressed',muted)};setMute();
+$('mute').addEventListener('pointerdown',e=>{e.stopPropagation()});
+$('mute').addEventListener('click',e=>{e.stopPropagation();muted=!muted;setMute();if(muted)bgmStop(false);else if(st==='play')bgmStart(false);try{localStorage.setItem('flip-muted',muted?'1':'0')}catch(e){}});
+
+/* layout: logical size fills the screen, corridor stays 400 tall */
+const cv=$('cv'),x=cv.getContext('2d');
+let W,H,T,B,PX,sc;const R=22,CORR=400;
+function fit(){
+ const a=innerWidth/innerHeight;H=540;W=H*a;if(W<640){W=640;H=W/a}
+ T=Math.round((H-CORR)/2);B=T+CORR;PX=Math.min(160,W*.24);
+ const d=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*d;cv.height=innerHeight*d;sc=cv.width/W;
+}
+addEventListener('resize',fit);fit();
+
+let best=0;try{best=+localStorage.getItem('sakasama-best')||0}catch(e){}
+const showBest=()=>$('bs').textContent=S.best+' '+best+' m';showBest();
+let st='ready',p,obs,spd,dist,next,revived,t=0,stars=[],lastMark=0;
+for(let i=0;i<60;i++)stars.push([Math.random(),Math.random(),Math.random()*1.5+.5]);
+function reset(){p={y:B-R,v:0,g:1,rot:0};obs=[];spd=5;dist=0;next=300;revived=false;lastMark=0}
+reset();
+
+$('ttl').textContent=S.title;$('msg').textContent=S.tap;$('go').textContent=S.play;$('cont').textContent=S.cont;
+
+function flip(){p.g*=-1;p.v=0;sFlip()}
+function spawn(){
+ const top=Math.random()<.5,h=40+Math.random()*50*Math.min(1,dist/1500+.4),w=30+Math.random()*30;
+ obs.push({x:W+20,w,h,top});
+ if(dist>400&&Math.random()<.25)obs.push({x:W+20+w+140+Math.random()*60,w:30,h:40+Math.random()*30,top:!top});
+ next=Math.max(170,330-dist/12)+Math.random()*120;
+}
+function hit(o){
+ if(PX+R-4<o.x||PX-R+4>o.x+o.w)return false;
+ return o.top?p.y-R+4<T+o.h:p.y+R-4>B-o.h;
+}
+function die(){
+ st='over';gStop();bgmStop(true);sDie();const m=Math.floor(dist/10);
+ const nb=m>best;if(nb){best=m;try{localStorage.setItem('sakasama-best',best)}catch(e){}}
+ showBest();$('ttl').textContent=m+' m';$('msg').textContent=nb&&m>0?S.nb:S.bestIs+best+' m';
+ $('go').textContent=S.again;$('cont').hidden=revived||m<30;$('ov').hidden=false;$('go').focus();
+}
+let busy=false;
+async function brk(kind){
+ busy=true;$('ov').hidden=true;
+ const pause=()=>{adMute=true;if(ac)ac.suspend().catch(()=>{})};
+ let ok=true;
+ try{ok=kind==='reward'?await SDK.rewardedBreak(pause):(await SDK.commercialBreak(pause),true)}catch(e){ok=kind!=='reward'}
+ adMute=false;if(ac&&!muted)ac.resume().catch(()=>{});busy=false;return ok;
+}
+async function start(){
+ if(busy||st==='play')return;getAC();
+ await brk('commercial');
+ reset();st='play';gStart();sGo();bgmStart(true);
+}
+async function cont(){
+ if(busy||st!=='over'||revived)return;getAC();
+ const ok=await brk('reward');
+ if(!ok){$('ov').hidden=false;return}
+ revived=true;obs=obs.filter(o=>o.x>W*.75);next=Math.max(next,260);st='play';gStart();sGo();bgmStart(false);
+}
+function step(){
+ dist+=spd;spd=Math.min(11,5+dist/900);next-=spd;if(next<=0)spawn();
+ p.v+=.9*p.g;p.y+=p.v;
+ if(p.y>B-R){p.y=B-R;p.v=0}if(p.y<T+R){p.y=T+R;p.v=0}
+ const tr=p.g>0?0:Math.PI;p.rot+=tr-p.rot>0?.25:-.25;if(Math.abs(tr-p.rot)<.3)p.rot=tr;
+ for(const o of obs){o.x-=spd;if(hit(o))return die()}
+ obs=obs.filter(o=>o.x+o.w>-20);
+ const m=Math.floor(dist/10);$('sc').textContent=m+' m';
+ if(Math.floor(m/100)>lastMark){lastMark=Math.floor(m/100);sTick()}
+}
+function spikes(o){
+ x.fillStyle='#ff5a3c';const n=Math.max(1,Math.round(o.w/20)),sw=o.w/n;
+ for(let i=0;i<n;i++){x.beginPath();
+  if(o.top){x.moveTo(o.x+i*sw,T);x.lineTo(o.x+i*sw+sw/2,T+o.h);x.lineTo(o.x+(i+1)*sw,T)}
+  else{x.moveTo(o.x+i*sw,B);x.lineTo(o.x+i*sw+sw/2,B-o.h);x.lineTo(o.x+(i+1)*sw,B)}
+  x.fill()}
+}
+function draw(){
+ x.setTransform(sc,0,0,sc,0,0);
+ x.fillStyle='#10302e';x.fillRect(0,0,W,H);
+ for(const s of stars){const sx=((s[0]*W-dist*.1*s[2])%W+W)%W;x.fillStyle='rgba(242,227,198,'+(.25*s[2])+')';x.fillRect(sx,s[1]*H,s[2]*2,s[2]*2)}
+ x.fillStyle='#1d5a54';x.fillRect(0,0,W,T);x.fillRect(0,B,W,H-B);
+ x.fillStyle='#f2e3c6';for(let i=-1;i<W/40+1;i++){const gx=i*40-(dist%40);x.fillRect(gx,T-4,20,4);x.fillRect(gx+20,B,20,4)}
+ for(const o of obs)spikes(o);
+ x.save();x.translate(PX,p.y);x.rotate(p.rot);
+ x.fillStyle='#ffb02e';x.beginPath();x.roundRect?x.roundRect(-R,-R,R*2,R*2,8):x.rect(-R,-R,R*2,R*2);x.fill();
+ x.fillStyle='#10302e';x.fillRect(2,-8,6,8);x.fillRect(12,-8,6,8);
+ x.fillStyle='#ff5a3c';x.fillRect(-R,-R-6,R*2,6);
+ const leg=st==='play'?Math.sin(t/3)*5:0;x.fillStyle='#10302e';x.fillRect(-12+leg,R,8,6);x.fillRect(4-leg,R,8,6);
+ x.restore();
+}
+/* fixed 60 steps per second, whatever the screen's refresh rate */
+let acc=0,prev=0;
+function loop(ts){
+ const dt=Math.min(100,ts-(prev||ts));prev=ts;acc+=dt;
+ while(acc>=1000/60){acc-=1000/60;t++;if(st==='play'&&!busy)step()}
+ draw();requestAnimationFrame(loop);
+}
+function act(){if(busy)return;st==='play'?flip():start()}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();act()});
+$('go').addEventListener('click',e=>{e.stopPropagation();start()});
+$('cont').addEventListener('click',e=>{e.stopPropagation();cont()});
+$('ov').addEventListener('pointerdown',e=>{if(e.target===$('ov')){e.preventDefault();act()}});
+addEventListener('keydown',e=>{
+ if([' ','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();if(!e.repeat&&document.activeElement!==$('cont'))act()}
+});
+addEventListener('wheel',e=>e.preventDefault(),{passive:false});
+addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&ac)ac.suspend().catch(()=>{});else if(ac&&!muted&&!adMute)ac.resume().catch(()=>{})});
+
+SDK.init().catch(()=>{}).finally(()=>{SDK.gameLoadingFinished();requestAnimationFrame(loop)});
+}
+</script>
+</body>
+</html>
