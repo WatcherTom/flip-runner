@@ -45,7 +45,8 @@ pt:{title:'Orbit Hop',tap:'Toque para saltar quando estiver mirando o próximo p
 fr:{title:'Orbit Hop',tap:'Touchez pour vous lancer quand vous visez la planète suivante. Jusqu’où irez-vous ?',play:'Jouer',again:'Rejouer',best:'Record',nb:'Nouveau record !',bestIs:'Record : ',cont:'▶ Voir une pub pour continuer',perfect:'Parfait !'},
 de:{title:'Orbit Hop',tap:'Tippe zum Abspringen, wenn du auf den nächsten Planeten zielst. Wie hoch kommst du?',play:'Spielen',again:'Nochmal',best:'Rekord',nb:'Neuer Rekord!',bestIs:'Rekord: ',cont:'▶ Werbung ansehen und weiter',perfect:'Perfekt!'}
 };
-const lang=(new URLSearchParams(location.search).get('lang')||navigator.language||'en').slice(0,2).toLowerCase();
+const Q=new URLSearchParams(location.search),DEMO=Q.has('demo');
+const lang=(Q.get('lang')||navigator.language||'en').slice(0,2).toLowerCase();
 const S=L[lang]||L.en;document.documentElement.lang=L[lang]?lang:'en';
 document.title=S.title;
 
@@ -183,7 +184,9 @@ async function cont(){
 }
 function step(){
  for(const o of pl)o.spin=(o.spin||0)+o.w*.6;
- if(!p.fly){p.a+=cur.w;place()}
+ if(!p.fly){p.a+=cur.w;place();
+  if(DEMO){const q=pl.find(o=>o.k===cur.k+1);if(q){const dx=q.x-p.x,dy=q.y-p.y,c=Math.cos(p.a),s2=Math.sin(p.a);
+   if(dx*c+dy*s2>0&&Math.abs(dx*s2-dy*c)<q.r*.3)launch()}}}
  else{
   p.x+=p.vx;p.y+=p.vy;p.ft++;
   for(const q of pl){if(q!==cur&&Math.hypot(p.x-q.x,p.y-q.y)<q.r+14){land(q);break}}
