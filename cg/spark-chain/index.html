@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Spark Chain</title>
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" onerror="window.__noCG=1"></script>
+<script>
+/* CrazyGames SDK v3 adapter with the same interface the game already uses */
+(function(){
+const host=location.hostname,anc=(location.ancestorOrigins&&location.ancestorOrigins.length)?Array.from(location.ancestorOrigins).join(' '):'',on=/crazygames|^localhost$|^127\.0\.0\.1$/.test(host)||(window.parent!==window&&/crazygames/.test(document.referrer+' '+anc))||/useLocalSdk=true/.test(location.search);
+let ready=false;const C=()=>window.CrazyGames&&window.CrazyGames.SDK;
+const safe=f=>{try{if(ready)f(C())}catch(e){}};
+const ad=(type,cb)=>new Promise(res=>{
+  if(!ready){res(true);return}
+  let done=false;const end=v=>{if(!done){done=true;res(v)}};
+  try{C().ad.requestAd(type,{adStarted:()=>{cb&&cb()},adFinished:()=>end(true),adError:()=>end(type!=='rewarded')})}catch(e){end(type!=='rewarded')}
+});
+window.PokiSDK={
+  init(){if(window.__noCG||!C()||!on)return Promise.resolve();
+    return C().init().then(()=>{const e=C().environment;ready=(e==='crazygames'||e==='local');safe(s=>s.game.loadingStart())}).catch(()=>{})},
+  gameLoadingFinished(){safe(s=>s.game.loadingStop())},
+  gameplayStart(){safe(s=>s.game.gameplayStart())},
+  gameplayStop(){safe(s=>s.game.gameplayStop())},
+  commercialBreak(cb){return ad('midgame',cb)},
+  rewardedBreak(o){const cb=typeof o==='function'?o:o&&o.onStart;return ad('rewarded',cb)}
+};
+})();
+</script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#10142b;touch-action:none;overscroll-behavior:none}
+body{font:600 16px/1.3 ui-rounded,"Hiragino Maru Gothic ProN","Arial Rounded MT Bold",system-ui,sans-serif;color:#fff4d6;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+.hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:14px;right:14px;display:flex;align-items:center;gap:12px;font-weight:800;font-size:clamp(18px,3.6vmin,30px);pointer-events:none}
+.hud span:first-child{flex:1}
+#mute{pointer-events:auto;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,244,214,.15);color:#fff4d6;font-size:20px;cursor:pointer;display:grid;place-content:center}
+.ov{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:clamp(8px,2vmin,16px);background:rgba(16,20,43,.72);padding:20px}
+.ov[hidden],#ad[hidden],#cont[hidden]{display:none}
+.ov h1{margin:0;font-size:clamp(30px,8vmin,64px);line-height:1.05;font-weight:800}
+.ov p{margin:0;font-size:clamp(15px,3vmin,22px);opacity:.9;max-width:26em}
+button.b{font:inherit;font-weight:800;font-size:clamp(17px,3.4vmin,24px);min-height:52px;padding:0 32px;border:0;border-radius:999px;background:#ffcf4a;color:#1b1b44;cursor:pointer}
+button.b.alt{background:#fff4d6}
+button:focus-visible{outline:3px solid #fff4d6;outline-offset:3px}
+#ad{position:fixed;inset:0;display:grid;place-content:center;background:#000;color:#fff;font-size:22px;text-align:center;gap:8px}
+#ad small{font-size:14px;opacity:.7}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="hud"><span id="sc"></span><span id="bs"></span><button id="mute" type="button" aria-label="Sound">♪</button></div>
+<div class="ov" id="ov">
+<h1 id="ttl">Spark Chain</h1>
+<p id="msg"></p>
+<button class="b" id="go" type="button"></button>
+<button class="b alt" id="cont" type="button" hidden></button>
+</div>
+<div id="ad" hidden><b>AD</b><small>Preview only. Poki shows a real ad here.</small></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const L={
+en:{title:'Spark Chain',tap:'One tap per level. Drop a spark and let the glowing orbs set each other off. Pop enough to clear the level!',play:'Play',again:'Play again',next:'Next level',lv:'Level ',goal:'Pop {a} of {b}',fail:'Only {a} of {b}',clear:'Level clear!',best:'Best',nb:'New best!',bestIs:'Best: ',cont:'▶ Watch ad to retry this level',total:'Total popped: '},
+ja:{title:'スパークチェイン',tap:'1レベルにタップは1回。火花を落として、光る玉を連鎖させよう。目標の数を割ればクリア!',play:'スタート',again:'もう一回',next:'次のレベル',lv:'レベル ',goal:'{b}個中 {a}個割ろう',fail:'{b}個中 {a}個だけ…',clear:'クリア!',best:'ベスト',nb:'ベスト更新!',bestIs:'ベスト ',cont:'▶ 広告を見てこのレベルに再挑戦',total:'合計 '},
+es:{title:'Spark Chain',tap:'Un toque por nivel. Suelta una chispa y deja que las esferas exploten en cadena. ¡Revienta suficientes para pasar!',play:'Jugar',again:'Otra vez',next:'Siguiente nivel',lv:'Nivel ',goal:'Revienta {a} de {b}',fail:'Solo {a} de {b}',clear:'¡Nivel superado!',best:'Récord',nb:'¡Nuevo récord!',bestIs:'Récord: ',cont:'▶ Ver anuncio y reintentar',total:'Total: '},
+pt:{title:'Spark Chain',tap:'Um toque por fase. Solte uma faísca e deixe as esferas explodirem em cadeia. Estoure o suficiente para passar!',play:'Jogar',again:'Jogar de novo',next:'Próxima fase',lv:'Fase ',goal:'Estoure {a} de {b}',fail:'Só {a} de {b}',clear:'Fase concluída!',best:'Recorde',nb:'Novo recorde!',bestIs:'Recorde: ',cont:'▶ Ver anúncio e tentar de novo',total:'Total: '},
+fr:{title:'Spark Chain',tap:'Une touche par niveau. Lâchez une étincelle et laissez les orbes exploser en chaîne. Faites-en éclater assez pour passer !',play:'Jouer',again:'Rejouer',next:'Niveau suivant',lv:'Niveau ',goal:'Faites éclater {a} sur {b}',fail:'Seulement {a} sur {b}',clear:'Niveau réussi !',best:'Record',nb:'Nouveau record !',bestIs:'Record : ',cont:'▶ Voir une pub pour réessayer',total:'Total : '},
+de:{title:'Spark Chain',tap:'Ein Tipp pro Level. Lass einen Funken fallen und die Kugeln eine Kettenreaktion auslösen. Lass genug platzen!',play:'Spielen',again:'Nochmal',next:'Nächstes Level',lv:'Level ',goal:'{a} von {b} platzen lassen',fail:'Nur {a} von {b}',clear:'Level geschafft!',best:'Rekord',nb:'Neuer Rekord!',bestIs:'Rekord: ',cont:'▶ Werbung ansehen und Level wiederholen',total:'Gesamt: '}
+};
+const Q=new URLSearchParams(location.search),DEMO=Q.has('demo');
+const lang=(Q.get('lang')||navigator.language||'en').slice(0,2).toLowerCase();
+const S=L[lang]||L.en;document.documentElement.lang=L[lang]?lang:'en';
+document.title=S.title;
+const fmt=(s,a,b)=>s.replace('{a}',a).replace('{b}',b);
+
+const fake=()=>new Promise(r=>{$('ad').hidden=false;setTimeout(()=>{$('ad').hidden=true;r(true)},1200)});
+const SDK=(!window.__noPoki&&window.PokiSDK)?window.PokiSDK:{init:()=>Promise.resolve(),gameLoadingFinished(){},gameplayStart(){},gameplayStop(){},
+ commercialBreak(cb){cb&&cb();return fake()},rewardedBreak(o){const cb=typeof o==='function'?o:o&&o.onStart;cb&&cb();return fake()}};
+let playing=false;
+const gStart=()=>{if(!playing){playing=true;SDK.gameplayStart()}};
+const gStop=()=>{if(playing){playing=false;SDK.gameplayStop()}};
+
+/* sound */
+let ac=null,muted=false;try{muted=localStorage.getItem('spark-muted')==='1'}catch(e){}
+let adMute=false;
+const getAC=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended'&&!adMute&&!document.hidden)ac.resume().catch(()=>{})}catch(e){}return ac};
+const sfx=(f1,f2,dur,type='square',vol=.12)=>{
+ if(muted||adMute)return;try{
+ getAC();
+ const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;
+ o.type=type;o.frequency.setValueAtTime(f1,n);o.frequency.exponentialRampToValueAtTime(f2,n+dur);
+ g.gain.setValueAtTime(vol,n);g.gain.exponentialRampToValueAtTime(.001,n+dur);
+ o.connect(g).connect(ac.destination);o.start(n);o.stop(n+dur)}catch(e){}};
+const sTap=()=>sfx(220,660,.16,'triangle',.12);
+const sPop=n=>{const f=[523,587,659,784,880,988,1047,1175,1319,1568][Math.min(n,9)];sfx(f,f*1.02,.09,'triangle',.08)};
+const sWin=()=>{[784,988,1175,1568].forEach((f,i)=>setTimeout(()=>sfx(f,f,.14,'triangle',.1),i*80))};
+const sDie=()=>sfx(400,50,.6,'sawtooth',.12);
+const sGo=()=>{sfx(520,520,.07,'triangle',.1);setTimeout(()=>sfx(780,780,.1,'triangle',.1),70)};
+/* background music: a calm looping tune made in code (no audio files) */
+let bgmOn=false,bgmT=0,bgmStep=0,bgmTimer=null,bgmGain=null,noiseBuf=null;
+const CH=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],SP=60/124/4,mf=n=>440*2**((n-69)/12);
+function tone(t,f,dur,type,vol){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(bgmGain);o.start(t);o.stop(t+dur+.02)}
+function kick(t){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(40,t+.12);g.gain.setValueAtTime(.32,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(g).connect(bgmGain);o.start(t);o.stop(t+.17)}
+function hat(t){const b=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();b.buffer=noiseBuf;f.type='highpass';f.frequency.value=8000;g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+.03);b.connect(f).connect(g).connect(bgmGain);b.start(t);b.stop(t+.04)}
+function bgmTick(){
+ if(!ac||!bgmOn)return;if(bgmT<ac.currentTime)bgmT=ac.currentTime+.02;
+ while(bgmT<ac.currentTime+.15){
+  const s=bgmStep%128,c=CH[s>>5],i=s%16,t=bgmT;
+  if(i===0||i===8||i===11)kick(t);if(i%2===1)hat(t);
+  if(i===0||i===8)tone(t,mf(c[0]-12),SP*7,'triangle',.2);
+  if(i%2===0)tone(t,mf(c[[0,2,1,2,0,1,2,1][(i/2)%8]]+12),SP*1.6,'sine',.06);
+  if(s%32===28)tone(t,mf(c[2]+24),SP*3,'triangle',.04);
+  bgmT+=SP;bgmStep++}
+}
+function bgmStart(fromTop){
+ if(muted||bgmOn)return;const a=getAC();if(!a)return;
+ if(!noiseBuf){noiseBuf=a.createBuffer(1,a.sampleRate*.05,a.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ if(!bgmGain){bgmGain=a.createGain();bgmGain.connect(a.destination)}
+ const n=a.currentTime;bgmGain.gain.cancelScheduledValues(n);bgmGain.gain.setValueAtTime(.5,n);
+ if(fromTop)bgmStep=0;bgmOn=true;bgmT=n+.05;bgmTimer=setInterval(bgmTick,25);bgmTick();
+}
+function bgmStop(fade){
+ if(!bgmOn)return;bgmOn=false;clearInterval(bgmTimer);
+ const n=ac.currentTime;bgmGain.gain.cancelScheduledValues(n);bgmGain.gain.setValueAtTime(bgmGain.gain.value,n);bgmGain.gain.linearRampToValueAtTime(0,n+(fade?.6:.05));
+}
+const setMute=()=>{$('mute').textContent=muted?'✕':'♪';$('mute').setAttribute('aria-pressed',muted)};setMute();
+$('mute').addEventListener('pointerdown',e=>{e.stopPropagation()});
+$('mute').addEventListener('click',e=>{e.stopPropagation();muted=!muted;setMute();if(muted)bgmStop(false);else if(st==='play')bgmStart(false);try{localStorage.setItem('spark-muted',muted?'1':'0')}catch(e){}});
+
+/* layout: the field is at least 480 x 720 logical units */
+const cv=$('cv'),x=cv.getContext('2d');
+let W,H,sc;
+function fit(){
+ const a=innerWidth/innerHeight;W=480;H=W/a;if(H<720){H=720;W=H*a}
+ const d=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*d;cv.height=innerHeight*d;sc=cv.width/W;
+}
+addEventListener('resize',fit);fit();
+
+const COLS=['#ff7a59','#5ad1c4','#b78cff','#ffcf4a','#6fa8ff','#ff8fc7'];
+let best=0;try{best=+localStorage.getItem('spark-best')||0}catch(e){}
+const showBest=()=>$('bs').textContent=S.best+' '+best;showBest();
+let st='ready',lv=1,total=0,orbs=[],blasts=[],parts=[],tapped=false,popped=0,need=0,count=0,retried=false,endT=0,t=0,shake=0;
+
+function setup(){
+ count=Math.min(70,16+lv*4);
+ need=Math.min(count-1,Math.ceil(count*Math.min(.8,.1+lv*.045)));
+ orbs=[];blasts=[];parts=[];tapped=false;popped=0;endT=0;
+ const sp=.7+Math.min(1.1,lv*.06),r=Math.max(9,15-lv*.25);
+ for(let i=0;i<count;i++){const a=Math.random()*Math.PI*2,v=sp*(.6+Math.random()*.6);
+  orbs.push({x:r+Math.random()*(W-2*r),y:70+r+Math.random()*(H-90-2*r),vx:Math.cos(a)*v,vy:Math.sin(a)*v,r,c:COLS[i%COLS.length]})}
+ hud();
+}
+const hud=()=>$('sc').textContent=st==='play'||st==='wait'?S.lv+lv+'  '+popped+'/'+need:(lv>1?S.lv+lv:'');
+function blast(xx,yy,c,chain){
+ blasts.push({x:xx,y:yy,r:0,t:0,c});
+ for(let i=0;i<8;i++){const a=Math.random()*6.28,v=1+Math.random()*2.5;parts.push({x:xx,y:yy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:30,c})}
+ if(chain){popped++;sPop(popped);hud()}
+}
+const RMAX=()=>Math.max(40,60-lv*.8);
+function tapAt(px,py){
+ if(st!=='play'||tapped)return;tapped=true;sTap();blast(px,py,'#fff4d6',false);
+}
+cv.addEventListener('pointerdown',e=>{
+ if(st!=='play')return;const rc=cv.getBoundingClientRect();
+ tapAt((e.clientX-rc.left)/rc.width*W,(e.clientY-rc.top)/rc.height*H);
+});
+
+$('ttl').textContent=S.title;$('msg').textContent=S.tap;$('go').textContent=S.play;$('cont').textContent=S.cont;
+
+let busy=false;
+async function brk(kind){
+ busy=true;$('ov').hidden=true;
+ const pause=()=>{adMute=true;if(ac)ac.suspend().catch(()=>{})};
+ let ok=true;
+ try{ok=kind==='reward'?await SDK.rewardedBreak(pause):(await SDK.commercialBreak(pause),true)}catch(e){ok=kind!=='reward'}
+ adMute=false;if(ac&&!muted)ac.resume().catch(()=>{});busy=false;return ok;
+}
+let next='new';
+async function go(){
+ if(busy||st==='play')return;getAC();
+ await brk('commercial');
+ if(next==='new'){lv=1;total=0;retried=false}
+ st='play';setup();gStart();sGo();bgmStart(next==='new');
+}
+async function cont(){
+ if(busy||st!=='over'||retried)return;getAC();
+ const ok=await brk('reward');if(!ok){$('ov').hidden=false;return}
+ retried=true;st='play';setup();gStart();sGo();bgmStart(false);
+}
+function finish(){
+ gStop();
+ if(popped>=need){
+  total+=popped;lv++;sWin();st='between';next='next';
+  $('ttl').textContent=S.clear;$('msg').textContent=S.total+total;$('go').textContent=S.next;$('cont').hidden=true;
+  $('ov').hidden=false;$('go').focus();hud();
+ }else{
+  const fin=total+popped;st='over';next='new';bgmStop(true);sDie();shake=10;
+  const nb=fin>best;if(nb){best=fin;try{localStorage.setItem('spark-best',best)}catch(e){}}
+  showBest();$('ttl').textContent=fmt(S.fail,popped,need);$('msg').textContent=S.total+fin+' · '+(nb&&fin>0?S.nb:S.bestIs+best);
+  $('go').textContent=S.again;$('cont').hidden=retried||lv<2;$('ov').hidden=false;$('go').focus();
+ }
+}
+$('go').addEventListener('click',go);
+$('cont').addEventListener('click',cont);
+addEventListener('keydown',e=>{
+ if(e.repeat)return;
+ if((e.code==='Space'||e.code==='Enter')&&st==='play'&&!tapped){e.preventDefault();tapAt(W/2,H/2)}
+});
+document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend().catch(()=>{});else if(!adMute)ac.resume().catch(()=>{})});
+
+function demoTap(){
+ let bestP=null,bc=-1;
+ for(const o of orbs){let c=0;for(const q of orbs)if(Math.hypot(o.x-q.x,o.y-q.y)<RMAX()*1.6)c++;if(c>bc){bc=c;bestP=o}}
+ if(bestP)tapAt(bestP.x,bestP.y);
+}
+function step(){
+ t++;
+ for(const o of orbs){o.x+=o.vx;o.y+=o.vy;
+  if(o.x<o.r){o.x=o.r;o.vx=Math.abs(o.vx)}if(o.x>W-o.r){o.x=W-o.r;o.vx=-Math.abs(o.vx)}
+  if(o.y<64+o.r){o.y=64+o.r;o.vy=Math.abs(o.vy)}if(o.y>H-10-o.r){o.y=H-10-o.r;o.vy=-Math.abs(o.vy)}}
+ const R=RMAX();
+ for(const b of blasts){b.t++;b.r=b.t<14?R*b.t/14:b.t<60?R:R*Math.max(0,1-(b.t-60)/14)}
+ for(let i=orbs.length-1;i>=0;i--){const o=orbs[i];
+  for(const b of blasts)if(b.r>0&&Math.hypot(o.x-b.x,o.y-b.y)<b.r+o.r){orbs.splice(i,1);blast(o.x,o.y,o.c,true);break}}
+ blasts=blasts.filter(b=>b.t<74);
+ for(const q of parts){q.x+=q.vx;q.y+=q.vy;q.vx*=.95;q.vy*=.95;q.life--}parts=parts.filter(q=>q.life>0);
+ if(st==='play'){
+  if(DEMO&&!tapped&&t%90===0)demoTap();
+  if(tapped&&!blasts.length){if(!endT)endT=t;if(t-endT>20){st='wait';finish()}}
+ }
+ if(shake>0)shake*=.85;
+}
+function draw(){
+ const s=sc;x.setTransform(s,0,0,s,0,0);
+ const sx=shake>.3?(Math.random()-.5)*shake:0,sy=shake>.3?(Math.random()-.5)*shake:0;
+ x.translate(sx,sy);
+ const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#10142b');g.addColorStop(1,'#2a1d4f');x.fillStyle=g;x.fillRect(-20,-20,W+40,H+40);
+ for(const b of blasts){x.globalAlpha=.25;x.fillStyle=b.c;x.beginPath();x.arc(b.x,b.y,b.r,0,7);x.fill();
+  x.globalAlpha=.9;x.strokeStyle=b.c;x.lineWidth=3;x.beginPath();x.arc(b.x,b.y,b.r,0,7);x.stroke()}
+ x.globalAlpha=1;
+ for(const o of orbs){x.fillStyle=o.c;x.globalAlpha=.25;x.beginPath();x.arc(o.x,o.y,o.r*1.7,0,7);x.fill();
+  x.globalAlpha=1;x.beginPath();x.arc(o.x,o.y,o.r,0,7);x.fill();
+  x.fillStyle='rgba(255,255,255,.55)';x.beginPath();x.arc(o.x-o.r*.35,o.y-o.r*.35,o.r*.3,0,7);x.fill()}
+ for(const q of parts){x.globalAlpha=q.life/30;x.fillStyle=q.c;x.fillRect(q.x-2,q.y-2,4,4)}
+ x.globalAlpha=1;
+ if(st==='play'&&!tapped&&(t>>5)%2===0){x.fillStyle='rgba(255,244,214,.6)';x.font='700 18px system-ui';x.textAlign='center';x.fillText('👆',W/2,H-30)}
+}
+let last=0,acc=0;
+function loop(ts){
+ const dt=Math.min(100,ts-(last||ts));last=ts;acc+=dt;
+ while(acc>=1000/60){step();acc-=1000/60}
+ draw();requestAnimationFrame(loop);
+}
+SDK.init().catch(()=>{}).then(()=>{SDK.gameLoadingFinished();setup();st='ready';requestAnimationFrame(loop);
+ if(DEMO){next='new';go()}});
+}
+</script>
+</body>
+</html>
