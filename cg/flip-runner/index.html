@@ -15,7 +15,7 @@ const safe=f=>{try{if(ready)f(C())}catch(e){}};
 const ad=(type,cb)=>new Promise(res=>{
   if(!ready){res(true);return}
   let done=false;const end=v=>{if(!done){done=true;res(v)}};
-  try{C().ad.requestAd(type,{adStarted:()=>{cb&&cb()},adFinished:()=>end(true),adError:()=>end(type!=='rewarded')})}catch(e){end(type!=='rewarded')}
+  try{C().ad.requestAd(type,{adStarted:()=>{cb&&cb()},adFinished:()=>end(true),adError:()=>end(true)})}catch(e){end(true)}
 });
 window.PokiSDK={
   init(){if(window.__noCG||!C()||!on)return Promise.resolve();
