@@ -309,7 +309,7 @@ addEventListener('resize',layout);addEventListener('pagehide',save);
  const had=load();
  $('goalLbl').textContent=tr('goal');$('upL').textContent=tr('up');$('upT').textContent=tr('up');$('novaL').textContent=tr('nova');
  sdk(s=>{if(s.game.settings&&s.game.settings.muteAudio){adMute=true}s.game.addSettingsChangeListener(st=>{adMute=!!st.muteAudio;applyMute()})});
- layout();buildCodex();
+ buildCodex();layout();try{new ResizeObserver(layout).observe($('boardWrap'))}catch(e){}
  if(had){const away=Math.min(8*3600,(Date.now()-S.t)/1000);const r=rate();if(away>60&&r>0){const v=r*away*.5;gain(v);showMsg({t:S.best,title:tr('back'),p:tr('backP',{v:fmt(v)})})}}
  const today=new Date().toDateString();
  if(S.day!==today){if(S.day){const y=new Date(Date.now()-864e5).toDateString();S.streak=S.day===y?S.streak+1:1;const d=S.streak,v=Math.max(50,rate()*120*Math.min(5,d)),t=Math.min(MAXT,dropT()+1);gain(v);spawn(t,true);showMsg({t,title:tr('daily'),p:tr('dailyP',{d,v:fmt(v),n:nm(t)})})}else S.streak=1;S.day=today}
