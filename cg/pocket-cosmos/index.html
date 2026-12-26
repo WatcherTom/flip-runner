@@ -80,6 +80,8 @@ const CG={ready:false,env:'disabled',s:()=>window.CrazyGames&&window.CrazyGames.
 const sdk=f=>{try{if(CG.ready)f(CG.s())}catch(e){}};
 async function sdkInit(){
   if(window.__noCG||!CG.s())return;
+  const anc=(location.ancestorOrigins&&location.ancestorOrigins.length)?Array.from(location.ancestorOrigins).join(' '):'';
+  if(!(/crazygames|^localhost$|^127\.0\.0\.1$/.test(location.hostname)||(window.parent!==window&&/crazygames/.test(document.referrer+' '+anc))))return;
   try{await Promise.race([CG.s().init(),new Promise((_,r)=>setTimeout(r,2500))]);CG.env=CG.s().environment;CG.ready=(CG.env==='crazygames'||CG.env==='local');}catch(e){}
 }
 const store={
@@ -94,7 +96,7 @@ const T={
 en:{goal:'GOAL',summon:'Summon',full:'Board full',up:'Upgrades',nova:'Supernova',drag:'Drag to merge!',tapS:'Tap Summon',
  uAuto:'Star Rain',uAutoD:'A free item falls every {v}s',uQual:'Bright Drops',uQualD:'Items drop as {v}',uBoost:'Starlight',uBoostD:'All light ×{v}',uCell:'New Space',uCellD:'Unlock a board tile ({v}/30)',max:'MAX',
  newT:'New discovery!',newP:'{n} makes {r} light/s',back:'Welcome back!',backP:'Your cosmos made {v} light while you were away.',daily:'Daily gift',dailyP:'Day {d} in a row: {v} light and a {n}!',
- novaT:'Go Supernova?',novaP:'Reset your board, light and upgrades. Keep {c} Star Cores: every core gives +15% light forever (now {m}).',novaGo:'Explode!',cancel:'Not yet',novaNeed:'Make a {n} first',cores:'Cores {c}',
+ novaT:'Go Supernova?',novaP:'Reset your board, light and upgrades to get {c} Star Cores: every core gives +15% light forever (now {m}).',novaGo:'Explode!',cancel:'Not yet',novaNeed:'Make a {n} first',cores:'Cores {c}',
  g_tier:'Make a {n}',g_sum:'Summon {v} items',g_up:'Buy {n}',g_cells:'Have {v} board tiles',g_nova:'Go Supernova',g_light:'Earn {v} light',done:'Goal complete! +{v}',lockTap:'Tap to unlock: {v}',perSec:'{v} / s'},
 ja:{goal:'目標',summon:'よびだす',full:'空きなし',up:'強化',nova:'超新星',drag:'ドラッグして合体！',tapS:'よびだすをタップ',
  uAuto:'星の雨',uAutoD:'{v}秒ごとに無料で1個ふってくる',uQual:'明るいかけら',uQualD:'{v}が出てくる',uBoost:'星あかり',uBoostD:'すべての光 ×{v}',uCell:'新しい空間',uCellD:'マスを1つ開ける({v}/30)',max:'最大',
